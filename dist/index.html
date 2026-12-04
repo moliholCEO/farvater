@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a3c">
+  <meta name="description" content="Демонстрационная панель речной станции «Фарватер». Температура воды, напряжение аккумулятора и история измерений за сутки.">
+  <title>Показания · Фарватер</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="station.js" defer></script>
+</head>
+<body data-view="readings">
+  <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-readings" viewBox="0 0 24 24"><path d="M3 19.5h18M5.5 16v-4.5m6.5 4.5V4.5m6.5 11.5V8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5M12 7.7v.2"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><circle cx="12" cy="10" r="1.5"/><path d="M12 12v8m-4.4-6.3a5.8 5.8 0 0 1 0-7.4m8.8 0a5.8 5.8 0 0 1 0 7.4M4.6 16.4a9.9 9.9 0 0 1 0-12.8m14.8 0a9.9 9.9 0 0 1 0 12.8"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M9 14.7V5.8a3 3 0 0 1 6 0v8.9a5 5 0 1 1-6 0Z"/><path d="M12 7v10"/><circle cx="12" cy="18" r="1.2"/><path d="M17.8 6.5H20m-2.2 4H19"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="6.8" width="17.2" height="10.4" rx="2.3"/><path d="M22 10.1v3.8M6.5 10v4m3.7-4v4m3.7-4v4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6.6v5.7l3.5 2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.7" y="5.3" width="16.6" height="15.3" rx="2.6"/><path d="M7.8 3.2v4.3m8.4-4.3v4.3M4 10.1h16m-11.7 3.5h1.2m4.5 0h1.2"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m3.5 6.5 6.3 6.2 4-4 6.7 7M14.4 15.8h6.2V9.6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.3 4.5v15h17.5M6.5 14l4.4-4.8 3.2 2.8 5.4-6"/></symbol>
+  </svg>
+  <a class="skip-link" href="#main">К содержанию</a>
+  <header class="masthead">
+    <div class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="#pokazaniya" aria-label="Фарватер — к показаниям">
+          <img src="assets/mark.svg" alt="" width="34" height="34">
+          <span>Фарватер</span>
+        </a>
+        <nav aria-label="Разделы станции">
+          <div class="tabs" role="tablist" aria-label="Разделы станции">
+            <a class="tab" id="tab-readings" role="tab" href="#pokazaniya" aria-controls="readings" aria-selected="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-readings"/></svg>Показания
+            </a>
+            <a class="tab" id="tab-about" role="tab" href="#o-proekte" aria-controls="about" aria-selected="false" tabindex="-1">
+              <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>О проекте
+            </a>
+          </div>
+        </nav>
+      </div>
+    </div>
+    <div class="banner">
+      <canvas id="currents" aria-hidden="true"></canvas>
+      <div class="wrap banner-inner">
+        <div class="banner-copy" id="readings-intro">
+          <h1>Речная станция</h1>
+          <p>Мониторинг температуры воды с автономного буя</p>
+        </div>
+        <div class="banner-copy project-copy" id="about-intro" hidden>
+          <h1>Речной буй «Фарватер»</h1>
+          <p>Буй измеряет температуру воды в одной точке реки. По истории замеров можно увидеть, в какие часы вода прогревается и как быстро остывает за ночь.</p>
+        </div>
+        <figure class="buoy">
+          <div class="water-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+          <img src="assets/buoy.webp" width="581" height="840" alt="" id="buoy-image">
+          <span class="buoy-label" aria-hidden="true">БУЙ–01</span>
+          <figcaption id="buoy-caption" hidden>Концептуальный эскиз буя</figcaption>
+        </figure>
+      </div>
+    </div>
+  </header>
+  <main class="wrap main" id="main" tabindex="-1">
+    <section id="readings" role="tabpanel" aria-labelledby="tab-readings">
+      <div class="section-head">
+        <div class="section-title">
+          <h2>Показания</h2>
+          <span class="demo"><i aria-hidden="true"></i>Демонстрационные данные</span>
+        </div>
+        <div class="reading-date">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <time id="report-date">18 июня 2026</time>
+        </div>
+      </div>
+      <div class="metrics">
+        <article class="card metric water-card">
+          <h3 class="metric-heading"><span class="icon-tile water-tile"><svg class="icon" aria-hidden="true"><use href="#i-thermo"/></svg></span>Температура воды</h3>
+          <div class="metric-value temperature"><span id="water-value">18,6</span><span class="unit">°C</span></div>
+          <p class="metric-note change"><span class="change-value"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span id="water-change">−0,3 °C</span></span><span>за час</span></p>
+          <svg id="sparkline" class="sparkline" viewBox="0 0 118 46" aria-hidden="true"></svg>
+        </article>
+        <article class="card metric battery-card">
+          <h3 class="metric-heading"><span class="icon-tile battery-tile"><svg class="icon" aria-hidden="true"><use href="#i-battery"/></svg></span><span>Аккумулятор</span></h3>
+          <div class="metric-value"><span id="battery-value">12,7</span><span class="unit">В</span></div>
+          <p class="metric-note"><span class="desktop-note">За сутки</span> <span id="battery-range">12,4–12,8 В</span></p>
+        </article>
+        <article class="card metric time-card">
+          <h3 class="metric-heading"><span class="icon-tile time-tile"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>Последний замер</h3>
+          <div class="metric-value"><time id="last-time">16:00</time><span class="time-zone">МСК</span></div>
+          <p class="metric-note">Интервал <span>30 мин</span></p>
+        </article>
+      </div>
+      <section class="card chart-card" aria-labelledby="chart-title">
+        <div class="chart-head">
+          <div>
+            <h3 id="chart-title" class="card-title">Температура за сутки</h3>
+            <p class="date-range" id="chart-date">17–18 июня 2026</p>
+          </div>
+          <div class="periods" role="group" aria-label="Период графика">
+            <button type="button" data-hours="6" aria-label="За 6 часов" aria-pressed="false">6 ч</button>
+            <button type="button" data-hours="12" aria-label="За 12 часов" aria-pressed="false">12 ч</button>
+            <button type="button" data-hours="24" aria-label="За 24 часа" aria-pressed="true">24 ч</button>
+          </div>
+        </div>
+        <div class="chart-body">
+          <div class="axis-title">Температура, °C</div>
+          <div class="chart-stage" id="chart-stage" tabindex="0" role="slider" aria-label="Замер на графике температуры" aria-describedby="chart-keys" aria-valuemin="1" aria-valuemax="49" aria-valuenow="49">
+            <svg id="chart" aria-hidden="true"></svg>
+            <div class="tooltip" id="tooltip" hidden aria-hidden="true">
+              <div id="tip-time"></div>
+              <strong id="tip-temp"></strong>
+            </div>
+          </div>
+          <span class="sr-only" id="chart-keys">Стрелки влево и вправо выбирают замер. Клавиши Home и End переходят к началу и концу периода.</span>
+          <div class="axis-title x-title">Время, МСК</div>
+        </div>
+        <div class="chart-summary" aria-label="Температура за выбранный период">
+          <span>Минимум <strong id="chart-min">15,8 °C</strong></span>
+          <span>Средняя <strong id="chart-mean">17,2 °C</strong></span>
+          <span>Максимум <strong id="chart-max">19,1 °C</strong></span>
+        </div>
+      </section>
+      <section class="card journal" aria-labelledby="journal-title">
+        <div class="journal-head">
+          <h3 id="journal-title" class="card-title">Журнал измерений</h3>
+          <span class="journal-count" id="journal-count">49 записей</span>
+        </div>
+        <table>
+          <caption class="sr-only">Измерения буя от новых к старым, время московское</caption>
+          <thead><tr>
+            <th class="date-column" scope="col">Дата</th>
+            <th scope="col">Время, МСК</th>
+            <th scope="col">Температура<span class="long-label"> воды</span></th>
+            <th scope="col">Напряжение</th>
+          </tr></thead>
+          <tbody id="records"></tbody>
+        </table>
+        <div class="journal-foot">
+          <span id="shown-count" aria-live="polite"></span>
+          <button type="button" class="secondary-button" id="more-records">Показать ещё</button>
+        </div>
+      </section>
+    </section>
+    <section id="about" role="tabpanel" aria-labelledby="tab-about" hidden>
+      <h2>Как работает станция</h2>
+      <ol class="steps">
+        <li class="card step">
+          <div class="step-top"><span class="icon-tile water-tile"><svg class="icon" aria-hidden="true"><use href="#i-thermo"/></svg></span><span>Шаг 1</span></div>
+          <h3>Датчик измеряет</h3><p>Погружённый в реку датчик измеряет температуру воды.</p>
+        </li>
+        <li class="card step">
+          <div class="step-top"><span class="icon-tile battery-tile"><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg></span><span>Шаг 2</span></div>
+          <h3>Контроллер передаёт</h3><p>Контроллер добавляет время замера и отправляет показания на сайт.</p>
+        </li>
+        <li class="card step">
+          <div class="step-top"><span class="icon-tile time-tile"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span><span>Шаг 3</span></div>
+          <h3>Сайт показывает историю</h3><p>Каждый замер появляется на графике и в журнале. Так можно сравнить температуру в разные часы.</p>
+        </li>
+      </ol>
+      <a class="about-action" href="#pokazaniya">Посмотреть показания</a>
+    </section>
+  </main>
+  <noscript><p class="no-script">Включите JavaScript, чтобы открыть интерактивный график и журнал измерений.</p></noscript>
+</body>
+</html>
