@@ -335,7 +335,7 @@
     id("about").hidden = !about;
     id("about-intro").hidden = !about;
     id("buoy-caption").hidden = !about;
-    id("buoy-image").alt = about ? "Эскиз измерительного буя с оранжевым поплавком и антенной на мачте" : "";
+    id("buoy-image").alt = about ? "Оранжевый речной буй с белым поплавком, короткой антенной и чёрной крыльчаткой снизу" : "";
     tabs.forEach((tab) => {
       const selected = tab.getAttribute("aria-controls") === (about ? "about" : "pokazaniya");
       tab.setAttribute("aria-selected", String(selected));
