@@ -88,7 +88,6 @@
           <h3 class="metric-heading"><span class="icon-tile water-tile"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg></span>Температура воды</h3>
           <div class="metric-value temperature"><span id="water-value">Нет данных</span><span class="unit" hidden>°C</span></div>
           <p class="metric-note change" id="hourly-change" hidden><span class="change-value"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span id="water-change"></span></span><span>за час</span></p>
-          <svg id="sparkline" class="sparkline" viewBox="0 0 118 46" aria-hidden="true"></svg>
         </article>
         <article class="card metric air-card">
           <h3 class="metric-heading"><span class="icon-tile blue-tile"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></span>Температура воздуха</h3>
@@ -101,7 +100,9 @@
       </div>
       <section class="card chart-card" id="history" aria-labelledby="chart-title">
         <div class="chart-head">
-          <div>
+          <div class="chart-copy">
+            <span class="card-title layout-guide" aria-hidden="true">Температура воздуха за 12 часов</span>
+            <span class="date-range layout-guide" id="period-guide" aria-hidden="true"></span>
             <h3 id="chart-title" class="card-title" aria-live="polite">Температура воды за сутки</h3>
             <p class="date-range" id="chart-date"></p>
           </div>

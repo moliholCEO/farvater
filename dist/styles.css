@@ -48,11 +48,12 @@ h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -.0
 .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--panel); }
 .metric { position: relative; padding: 1rem 1.25rem; min-height: 8.75rem; }
 .water-card { background: color-mix(in srgb,var(--info) 4%,var(--card)); }
-.metric-heading { gap: .5rem; font-size: .875rem; font-weight: 500; }
+.metric-heading { overflow-wrap: anywhere; gap: .5rem; font-size: .875rem; font-weight: 500; }
 .icon-tile { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; border-radius: var(--control); }
 .water-tile { color: var(--water); background: color-mix(in srgb,var(--info) 10%,transparent); }
 .blue-tile { color: var(--air); background: color-mix(in srgb,var(--warning) 12%,transparent); }
 .time-tile { color: var(--caption); background: var(--accent); }
+.metric-heading .icon-tile { width: auto; height: auto; background: transparent; border-radius: 0; flex: none; }
 .metric-value { align-items: baseline; gap: .375rem; margin-top: .75rem; font-size: clamp(2.2rem,3.8vw,3rem); font-weight: 550; line-height: 1; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
 .metric-value .unit { font-size: 1.125rem; letter-spacing: -.03em; color: var(--caption); }
 .metric-value.no-reading { font-size: 1.5rem; }
@@ -61,14 +62,17 @@ h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -.0
 .change-value { color: var(--water); }
 .change.rising .icon { transform: scaleY(-1); }
 .change.steady .icon { display: none; }
-.sparkline { position: absolute; right: 1rem; bottom: 1rem; width: 21%; }
 .chart-card { margin-top: 1rem; overflow: hidden; }
+.chart-copy { display: grid; min-width: 0; }
+.chart-copy .card-title { grid-area: 1 / 1; }
+.chart-copy .date-range { grid-area: 2 / 1; }
+.layout-guide { visibility: hidden; pointer-events: none; }
 .chart-head { padding: 1.25rem; }
 .card-title,.step h3 { font-size: 1.125rem; line-height: 1.375; letter-spacing: -.025em; font-weight: 600; }
 .date-range { margin-top: .25rem; }
 .chart-controls { gap: .5rem; flex-wrap: wrap; }
 .periods { padding: .125rem; border: 1px solid var(--border); background: var(--secondary); border-radius: var(--control); }
-.periods button { min-height: 2rem; min-width: 2.5rem; padding: .25rem .625rem; background: transparent; border: 0; color: var(--caption); font-size: .8125rem; }
+.periods button { transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform var(--motion); min-height: 2rem; min-width: 2.5rem; padding: .25rem .625rem; background: transparent; border: 0; color: var(--caption); font-size: .8125rem; }
 .periods button[aria-pressed="true"] { color: var(--foreground); background: var(--card); box-shadow: inset 0 0 0 1px var(--input); }
 .sensors button[aria-pressed="true"] { color: var(--primary-foreground); background: var(--primary); }
 .chart-body { padding-inline: 1.25rem; }
@@ -77,7 +81,11 @@ h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -.0
 #chart { width: 100%; height: 100%; display: block; }
 #chart text { font: 11px var(--mono); fill: var(--caption); }
 .x-title { text-align: right; padding-bottom: .625rem; }
-.chart-empty { padding: 4rem; text-align: center; }
+.chart-empty { height: clamp(11rem,17vw,14rem); display: grid; place-items: center; }
+.series-in { animation: trace-in 220ms ease-out; }
+.series-out { pointer-events: none; animation: trace-out 220ms ease-out forwards; }
+@keyframes trace-in { from { opacity: .3; } to { opacity: 1; } }
+@keyframes trace-out { from { opacity: .8; } to { opacity: 0; } }
 .tooltip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--input); padding: .25rem .5rem; border-radius: .375rem; font-size: .75rem; line-height: 1rem; }
 .tooltip strong { display: block; }
 .chart-summary { display: flex; gap: 1.5rem; padding: .75rem 1.25rem; background: var(--secondary); border-top: 1px solid var(--border); }
@@ -91,7 +99,6 @@ footer span:first-child { font-weight: 600; }
 @media (max-width: 48rem) {
   .banner-inner { gap: 1rem; }
   .metric { padding: .875rem; }
-  .metric-heading { align-items: flex-start; }
   .steps { grid-template-columns: 1fr; }
 }
 @media (max-width: 40rem) {
@@ -109,7 +116,6 @@ footer span:first-child { font-weight: 600; }
   .main { padding-block: 1.25rem 1.75rem; }
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
   .water-card { grid-column: 1/-1; }
-  .sparkline { width: min(30%,8rem); }
   .metric { min-height: 7rem; }
   .metric-heading { align-items: center; gap: .375rem; }
   .chart-head,.chart-body { padding-inline: .75rem; }
@@ -117,7 +123,6 @@ footer span:first-child { font-weight: 600; }
   .chart-summary strong { display: block; }
 }
 @media (max-width: 24rem) {
-  .metric-heading { display: grid; }
   .topbar-inner { flex-wrap: wrap; }
   .brand { font-size: 1rem; }
 }
@@ -125,6 +130,8 @@ footer span:first-child { font-weight: 600; }
   .tab,.brand,.action,.about-action,.periods button,.theme-toggle { min-height: 44px; min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .series-in,.series-out { animation: none; }
+  .series-out { display: none; }
   *,*::before,*::after { transition: none !important; }
   button:active,.action:active,.about-action:active { transform: none; }
 }

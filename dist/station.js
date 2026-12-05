@@ -53,7 +53,6 @@
       note.classList.toggle("steady", delta === 0);
       setText("water-change", `${sign}${tempText(Math.abs(delta))}`);
     }
-    drawSparkline();
   }
 
   // Split on an explicit missing value or a skipped scheduled measurement.
@@ -106,22 +105,6 @@
     }).join("");
   }
 
-  function drawSparkline() {
-    if (!Number.isFinite(latest.temperature)) return;
-    const start = latest.time - 8 * hourMs;
-    const runs = measurementRuns(readings.filter((r) => r.time >= start), "temperature");
-    const values = runs.flat().map((r) => r.temperature);
-    const min = Math.min(...values), span = Math.max(...values) - min || 1;
-    const projected = projectRuns(runs, "temperature",
-      (time) => 2 + (time - start) * 113 / (8 * hourMs),
-      (value) => 37 - (value - min) * 29 / span);
-    const end = projected.at(-1).at(-1);
-    id("sparkline").innerHTML = `
-      <defs><linearGradient id="spark-fill" x2="0" y2="1"><stop stop-color="var(--water)" stop-opacity=".2"/><stop offset="1" stop-color="var(--water)" stop-opacity=".015"/></linearGradient></defs>
-      ${curveMarkup(projected, 45, "spark-fill", "var(--water)", 2)}
-      <circle cx="${end.x}" cy="${end.y}" r="2.6" fill="var(--water)"/>`;
-  }
-
   const stage = id("chart-stage");
   const chart = id("chart");
   const tooltip = id("tooltip");
@@ -143,6 +126,10 @@
   }
 
   function setChart(nextSensor, nextHours) {
+    const changing = nextSensor !== sensor || nextHours !== hours;
+    const outgoing = changing && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? chart.querySelector(".series-current") : null;
+    if (outgoing) outgoing.style.setProperty("--series", getComputedStyle(stage).getPropertyValue("--series"));
     sensor = nextSensor;
     stage.dataset.sensor = sensor;
     hours = nextHours;
@@ -169,6 +156,15 @@
     stage.setAttribute("aria-label", `Замер температуры ${sensorNames[sensor]}`);
     stage.setAttribute("aria-valuemax", String(values.length));
     drawChart();
+    if (outgoing) {
+      // Only the traces overlap. Axes, cursor and statistics use the new selection immediately.
+      outgoing.querySelectorAll('path[fill^="url"]').forEach((area) => area.remove());
+      outgoing.setAttribute("class", "series-out");
+      const incoming = chart.querySelector(".series-current");
+      incoming.before(outgoing);
+      incoming.classList.add("series-in");
+      outgoing.addEventListener("animationend", () => outgoing.remove(), { once: true });
+    }
   }
 
   function drawChart() {
@@ -209,9 +205,11 @@
         <stop stop-color="var(--series)" stop-opacity=".25"/><stop offset="1" stop-color="var(--series)" stop-opacity=".035"/>
       </linearGradient></defs>
       ${grid.join("")}
+      <g class="series-current">
       ${curveMarkup(runs, bottom, "water-fill", "var(--series)", 3)}
       <circle cx="${end.x}" cy="${end.y}" r="6.8" fill="var(--series)" opacity=".13"/>
       <circle cx="${end.x}" cy="${end.y}" r="4" fill="var(--series)" stroke="var(--card)" stroke-width="1.7"/>
+      </g>
       <g id="chart-cursor" visibility="hidden">
         <line x1="0" x2="0" y1="${top}" y2="${bottom}" stroke="var(--series)" stroke-width="1.2" stroke-dasharray="4 3"/>
         <circle r="8" fill="var(--series)" opacity=".18"/><circle r="4.6" fill="var(--card)" stroke="var(--series)" stroke-width="2.6"/>
@@ -364,6 +362,7 @@
     id("main").scrollIntoView({ block: "start" });
   });
   window.addEventListener("hashchange", () => syncView(true));
+  if (latest) setText("period-guide", periodLabel(latest.time - 24 * hourMs, latest.time));
   renderMetrics();
   setChart(sensor, hours);
   syncView();
