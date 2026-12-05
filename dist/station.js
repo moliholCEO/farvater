@@ -36,7 +36,9 @@
     id("demo-label").hidden = stationData.mode !== "demo";
     renderTemperature("water-value", latest?.temperature);
     renderTemperature("air-value", latest?.airTemperature);
-    setText("pressure-value", Number.isFinite(latest?.pressure) ? `${pressureFormat.format(latest.pressure)} гПа` : noData);
+    setText("pressure-value", Number.isFinite(latest?.pressure) ? pressureFormat.format(latest.pressure) : noData);
+    id("pressure-value").nextElementSibling.hidden = !Number.isFinite(latest?.pressure);
+    id("pressure-value").parentElement.classList.toggle("no-reading", !Number.isFinite(latest?.pressure));
     if (!latest) return;
     const timeLabel = `${reportDate(latest.time)}, ${hourFormat.format(latest.time)} МСК`;
     setText("last-time", timeLabel);
@@ -115,9 +117,9 @@
       (value) => 37 - (value - min) * 29 / span);
     const end = projected.at(-1).at(-1);
     id("sparkline").innerHTML = `
-      <defs><linearGradient id="spark-fill" x2="0" y2="1"><stop stop-color="#5abcb1" stop-opacity=".2"/><stop offset="1" stop-color="#5abcb1" stop-opacity=".015"/></linearGradient></defs>
-      ${curveMarkup(projected, 45, "spark-fill", "#42aaa6", 2)}
-      <circle cx="${end.x}" cy="${end.y}" r="2.6" fill="#309e99"/>`;
+      <defs><linearGradient id="spark-fill" x2="0" y2="1"><stop stop-color="var(--water)" stop-opacity=".2"/><stop offset="1" stop-color="var(--water)" stop-opacity=".015"/></linearGradient></defs>
+      ${curveMarkup(projected, 45, "spark-fill", "var(--water)", 2)}
+      <circle cx="${end.x}" cy="${end.y}" r="2.6" fill="var(--water)"/>`;
   }
 
   const stage = id("chart-stage");
@@ -142,6 +144,7 @@
 
   function setChart(nextSensor, nextHours) {
     sensor = nextSensor;
+    stage.dataset.sensor = sensor;
     hours = nextHours;
     startTime = latest ? latest.time - hours * hourMs : null;
     visibleRuns = measurementRuns(readings.filter((r) => r.time >= startTime), sensor);
@@ -189,29 +192,29 @@
     for (let value = floor; value <= ceiling; value += step) {
       const position = y(value);
       const label = Number.isInteger(value) ? String(value) : decimal(value);
-      grid.push(`<path d="M${axisLeft},${position}H${axisRight}" fill="none" stroke="#dbe4e8" stroke-dasharray="3 4"/>
+      grid.push(`<path d="M${axisLeft},${position}H${axisRight}" fill="none" stroke="var(--input)" stroke-dasharray="3 4"/>
         <text x="${axisLeft - 8}" y="${position}" text-anchor="end" dy=".33em">${label}</text>`);
     }
     const intervals = width < 510 ? 3 : 6;
     for (let i = 0; i <= intervals; i++) {
       const time = startTime + i * hours * hourMs / intervals;
       const position = x(time);
-      grid.push(`<path d="M${position},${top}V${bottom}" fill="none" stroke="#eaf0f2" stroke-dasharray="2 5"/>
+      grid.push(`<path d="M${position},${top}V${bottom}" fill="none" stroke="var(--border)" stroke-dasharray="2 5"/>
         <text x="${position}" y="${height - 5}" text-anchor="middle">${hourFormat.format(time)}</text>`);
     }
     const end = points.at(-1);
     chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
     chart.innerHTML = `
       <defs><linearGradient id="water-fill" x1="0" x2="0" y1="0" y2="1">
-        <stop stop-color="#41b9b1" stop-opacity=".25"/><stop offset="1" stop-color="#60c5c0" stop-opacity=".035"/>
+        <stop stop-color="var(--series)" stop-opacity=".25"/><stop offset="1" stop-color="var(--series)" stop-opacity=".035"/>
       </linearGradient></defs>
       ${grid.join("")}
-      ${curveMarkup(runs, bottom, "water-fill", "#078f91", 3)}
-      <circle cx="${end.x}" cy="${end.y}" r="6.8" fill="#078f91" opacity=".13"/>
-      <circle cx="${end.x}" cy="${end.y}" r="4" fill="#078b8e" stroke="white" stroke-width="1.7"/>
+      ${curveMarkup(runs, bottom, "water-fill", "var(--series)", 3)}
+      <circle cx="${end.x}" cy="${end.y}" r="6.8" fill="var(--series)" opacity=".13"/>
+      <circle cx="${end.x}" cy="${end.y}" r="4" fill="var(--series)" stroke="var(--card)" stroke-width="1.7"/>
       <g id="chart-cursor" visibility="hidden">
-        <line x1="0" x2="0" y1="${top}" y2="${bottom}" stroke="#3b9299" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <circle r="8" fill="#189a9c" opacity=".18"/><circle r="4.6" fill="white" stroke="#007e84" stroke-width="2.6"/>
+        <line x1="0" x2="0" y1="${top}" y2="${bottom}" stroke="var(--series)" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <circle r="8" fill="var(--series)" opacity=".18"/><circle r="4.6" fill="var(--card)" stroke="var(--series)" stroke-width="2.6"/>
       </g>`;
     showSelection(selection);
   }
@@ -297,11 +300,11 @@
     if (!ctx || !width || !height) return;
     ctx.scale(dpr, dpr);
     const ink = ctx.createLinearGradient(0, 0, width, 0);
-    ink.addColorStop(0, "rgba(130, 213, 207, .03)");
-    ink.addColorStop(.24, "rgba(130, 213, 207, .045)");
-    ink.addColorStop(.50, "rgba(130, 213, 207, .18)");
-    ink.addColorStop(.78, "rgba(130, 213, 207, .24)");
-    ink.addColorStop(1, "rgba(130, 213, 207, .14)");
+    ink.addColorStop(0, "rgba(102, 137, 200, .03)");
+    ink.addColorStop(.24, "rgba(102, 137, 200, .045)");
+    ink.addColorStop(.50, "rgba(102, 137, 200, .18)");
+    ink.addColorStop(.78, "rgba(102, 137, 200, .24)");
+    ink.addColorStop(1, "rgba(102, 137, 200, .14)");
     ctx.strokeStyle = ink;
     const spacing = height > 240 ? 12 : 9.5;
     const count = Math.ceil(height * 2.3 / spacing);
