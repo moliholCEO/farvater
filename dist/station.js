@@ -120,7 +120,11 @@
   let sensor = "temperature";
   let hours = 24;
   let startTime, axisLeft, axisRight;
-  let visibleRuns = [], visibleReadings = [], points = [];
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const daySamples = readings.filter((sample) => sample.time >= latest.time - 24 * hourMs);
+  let seriesRuns = [], seriesSamples = [], visibleReadings = [], points = [];
+  let displayHours = hours;
+  let zoomFrame = 0;
   let selection = null;
 
   const groups = document.querySelectorAll(".chart-controls .periods");
@@ -144,16 +148,17 @@
   }
 
   function setChart(nextSensor, nextHours) {
-    const changing = nextSensor !== sensor || nextHours !== hours;
-    const outgoing = changing && !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? chart.querySelector(".series-current") : null;
+    const sensorChanged = nextSensor !== sensor;
+    const outgoing = sensorChanged && !reducedMotion.matches ? chart.querySelector(".series-current") : null;
     if (outgoing) outgoing.style.setProperty("--series", getComputedStyle(stage).getPropertyValue("--series"));
+    cancelAnimationFrame(zoomFrame);
     sensor = nextSensor;
     stage.dataset.sensor = sensor;
     hours = nextHours;
     startTime = latest ? latest.time - hours * hourMs : null;
-    visibleRuns = measurementRuns(readings.filter((r) => r.time >= startTime), sensor);
-    visibleReadings = visibleRuns.flat();
+    seriesRuns = measurementRuns(daySamples, sensor);
+    seriesSamples = seriesRuns.flat();
+    visibleReadings = seriesSamples.filter((sample) => sample.time >= startTime);
     points = [];
     selection = null;
     tooltip.hidden = true;
@@ -169,11 +174,25 @@
     stage.hidden = values.length === 0;
     id("chart-empty").hidden = values.length > 0;
     if (stage.hidden) {
+      displayHours = hours;
       chart.replaceChildren();
       return;
     }
     stage.setAttribute("aria-label", `Замер температуры ${sensorNames[sensor]}`);
     stage.setAttribute("aria-valuemax", String(values.length));
+    if (!sensorChanged && displayHours !== hours && !reducedMotion.matches) {
+      const from = displayHours;
+      const started = performance.now();
+      function animate(now) {
+        const progress = reducedMotion.matches ? 1 : Math.min(1, (now - started) / 350);
+        displayHours = hours + (from - hours) * (1 - progress) ** 3;
+        drawChart();
+        if (progress < 1) zoomFrame = requestAnimationFrame(animate);
+      }
+      animate(started);
+      return;
+    }
+    displayHours = hours;
     drawChart();
     if (outgoing) {
       // Only the traces overlap. Axes, cursor and statistics use the new selection immediately.
@@ -189,7 +208,7 @@
   function drawChart() {
     const width = stage.clientWidth, height = stage.clientHeight;
     if (!width || !height || !visibleReadings.length) return;
-    const values = visibleReadings.map((r) => r[sensor]);
+    const values = seriesSamples.map((r) => r[sensor]);
     const min = Math.min(...values), max = Math.max(...values);
     const scale = Math.max(.5, (max - min) / 5);
     const power = 10 ** Math.floor(Math.log10(scale));
@@ -199,10 +218,10 @@
     const top = 11, bottom = height - 27;
     axisLeft = step < 1 || floor < 0 ? 41 : 28;
     axisRight = width - 24;
-    const x = (time) => axisLeft + (time - startTime) * (axisRight - axisLeft) / (hours * hourMs);
+    const x = (time) => axisRight + (time - latest.time) * (axisRight - axisLeft) / (displayHours * hourMs);
     const y = (value) => bottom - (value - floor) * (bottom - top) / (ceiling - floor);
-    const runs = projectRuns(visibleRuns, sensor, x, y);
-    points = runs.flat();
+    const runs = projectRuns(seriesRuns, sensor, x, y);
+    points = visibleReadings.map((sample) => ({ x: x(sample.time), y: y(sample[sensor]) }));
     const grid = [];
     for (let value = floor; value <= ceiling; value += step) {
       const position = y(value);
@@ -212,7 +231,7 @@
     }
     const intervals = width < 510 ? 3 : 6;
     for (let i = 0; i <= intervals; i++) {
-      const time = startTime + i * hours * hourMs / intervals;
+      const time = latest.time - (1 - i / intervals) * displayHours * hourMs;
       const position = x(time);
       grid.push(`<path d="M${position},${top}V${bottom}" fill="none" stroke="var(--border)" stroke-dasharray="2 5"/>
         <text x="${position}" y="${height - 5}" text-anchor="middle">${hourFormat.format(time)}</text>`);
@@ -222,9 +241,9 @@
     chart.innerHTML = `
       <defs><linearGradient id="water-fill" x1="0" x2="0" y1="0" y2="1">
         <stop stop-color="var(--series)" stop-opacity=".25"/><stop offset="1" stop-color="var(--series)" stop-opacity=".035"/>
-      </linearGradient></defs>
+      </linearGradient><clipPath id="plot-clip"><rect x="${axisLeft}" y="0" width="${axisRight - axisLeft + 8}" height="${bottom + 8}"/></clipPath></defs>
       ${grid.join("")}
-      <g class="series-current">
+      <g class="series-current" clip-path="url(#plot-clip)">
       ${curveMarkup(runs, bottom, "water-fill", "var(--series)", 3)}
       <circle cx="${end.x}" cy="${end.y}" r="6.8" fill="var(--series)" opacity=".13"/>
       <circle cx="${end.x}" cy="${end.y}" r="4" fill="var(--series)" stroke="var(--card)" stroke-width="1.7"/>
@@ -245,7 +264,7 @@
     stage.setAttribute("aria-valuenow", String(active + 1));
     stage.setAttribute("aria-valuetext", `${label}, ${tempText(sample[sensor])}`);
     const cursor = id("chart-cursor");
-    if (index === null) {
+    if (index === null || points[index].x < axisLeft) {
       tooltip.hidden = true;
       cursor.setAttribute("visibility", "hidden");
       return;
@@ -268,7 +287,7 @@
     if (!points.length) return;
     const pointerX = event.clientX - stage.getBoundingClientRect().left;
     const fraction = Math.max(0, Math.min(1, (pointerX - axisLeft) / (axisRight - axisLeft)));
-    const time = startTime + fraction * hours * hourMs;
+    const time = latest.time - (1 - fraction) * displayHours * hourMs;
     let nearest = 0;
     for (let i = 1; i < visibleReadings.length; i++) {
       if (Math.abs(visibleReadings[i].time - time) < Math.abs(visibleReadings[nearest].time - time)) nearest = i;
@@ -304,8 +323,12 @@
     event.preventDefault();
     showSelection(Math.max(0, Math.min(last, positions[event.key])));
   });
-  periodButtons.forEach((button) => button.addEventListener("click", () => setChart(sensor, Number(button.dataset.hours))));
-  sensorButtons.forEach((button) => button.addEventListener("click", () => setChart(button.dataset.sensor, hours)));
+  periodButtons.forEach((button) => button.addEventListener("click", () => {
+    if (Number(button.dataset.hours) !== hours) setChart(sensor, Number(button.dataset.hours));
+  }));
+  sensorButtons.forEach((button) => button.addEventListener("click", () => {
+    if (button.dataset.sensor !== sensor) setChart(button.dataset.sensor, hours);
+  }));
 
   function drawCurrents() {
     const canvas = id("currents");
@@ -375,6 +398,16 @@
     tabs[next].focus();
     location.hash = tabs[next].hash;
   }));
+  id("history-link").addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey || reducedMotion.matches) return;
+    event.preventDefault();
+    const hash = event.currentTarget.hash;
+    if (location.hash !== hash) history.pushState(history.state, "", hash);
+    const target = id(hash.slice(1));
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   document.querySelector(".skip-link").addEventListener("click", (event) => {
     event.preventDefault();
     id("main").focus();
