@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="styles.css">
   <script src="measurements.js" defer></script>
+  <script src="announcement.js" defer></script>
   <script src="station.js" defer></script>
 </head>
 <body data-view="readings">
@@ -100,6 +101,14 @@
           <div class="metric-value"><span id="pressure-value">Нет данных</span><span class="unit" hidden>мм рт. ст.</span></div>
         </article>
       </div>
+      <aside class="card admin-notice" id="admin-notice" aria-labelledby="notice-heading" hidden>
+        <svg class="icon notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5l11-5v16L9 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm5 0v6m-4 0 1.5 6h3L8 15"/></svg>
+        <div class="notice-copy">
+          <div class="notice-heading"><h3 id="notice-heading">Сообщение от администрации</h3><span class="demo">Демо</span></div>
+          <p class="notice-text"></p>
+        </div>
+        <time></time>
+      </aside>
       <section class="card chart-card" id="history" aria-labelledby="chart-title">
         <div class="chart-head">
           <div class="chart-copy">

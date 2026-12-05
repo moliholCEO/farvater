@@ -64,6 +64,17 @@ h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -.0
 .pressure-card .metric-value { flex-wrap: wrap; }
 .change.rising .icon { transform: scaleY(-1); }
 .chart-card { margin-top: 1rem; overflow: hidden; }
+.admin-notice { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .25rem .75rem; position: relative; overflow: hidden; margin-top: 1rem; padding: .875rem 1.25rem; }
+.admin-notice::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--warning); }
+.notice-icon { margin-top: .125rem; color: var(--warning-foreground); }
+.notice-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.notice-heading h3 { font: inherit; font-weight: 600; }
+.notice-text { margin-top: .25rem; overflow-wrap: anywhere; white-space: pre-line; }
+.admin-notice time { color: var(--caption); font-size: .75rem; line-height: 1.25rem; }
+@media (max-width: 40rem) {
+  .admin-notice { grid-template-columns: auto minmax(0,1fr); padding: .75rem; }
+  .admin-notice time { grid-column: 2; }
+}
 .chart-copy { display: grid; min-width: 0; }
 .chart-copy .card-title { grid-area: 1 / 1; }
 .chart-copy .date-range { grid-area: 2 / 1; }
