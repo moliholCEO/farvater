@@ -2,48 +2,78 @@
   "use strict";
 
   const id = (name) => document.getElementById(name);
-  const halfHour = 30 * 60 * 1000;
-  const firstTime = Date.UTC(2026, 5, 17, 13);
-  // One fixed demonstration series, sampled every half hour, including both endpoints.
-  const readings = [
-    [17.6, 12.7], [17.8, 12.7], [18.0, 12.7], [18.1, 12.7], [18.0, 12.7],
-    [17.9, 12.7], [17.7, 12.7], [17.6, 12.7], [17.4, 12.6], [17.3, 12.6],
-    [17.0, 12.6], [16.9, 12.6], [16.8, 12.6], [16.7, 12.6], [16.5, 12.6],
-    [16.6, 12.5], [16.5, 12.5], [16.4, 12.5], [16.4, 12.5], [16.3, 12.5],
-    [16.1, 12.5], [16.0, 12.5], [15.9, 12.5], [16.0, 12.4], [15.9, 12.4],
-    [15.8, 12.4], [15.8, 12.4], [15.9, 12.4], [16.0, 12.4], [16.1, 12.5],
-    [16.3, 12.5], [16.4, 12.5], [16.7, 12.5], [17.0, 12.6], [17.1, 12.6],
-    [17.3, 12.6], [17.6, 12.6], [17.7, 12.6], [18.0, 12.7], [18.2, 12.7],
-    [18.4, 12.7], [18.7, 12.7], [18.8, 12.8], [19.0, 12.8], [19.1, 12.8],
-    [19.0, 12.8], [18.9, 12.7], [18.7, 12.7], [18.6, 12.7]
-  ].map(([temperature, voltage], index) => ({ time: firstTime + halfHour * index, temperature, voltage }));
-
+  const hourMs = 3600000;
+  const noData = "Нет данных";
+  const byTime = new Map();
+  for (const sample of stationData.readings) {
+    if (Number.isFinite(sample?.time)) byTime.set(sample.time, sample);
+  }
+  const readings = Array.from(byTime.values()).sort((a, b) => a.time - b.time);
+  const latest = readings.at(-1);
   const formatDate = (options) => new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", ...options });
   const hourFormat = formatDate({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const dayFormat = formatDate({ day: "numeric", month: "long" });
   const reportFormat = formatDate({ day: "numeric", month: "long", year: "numeric" });
   const numberFormat = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const pressureFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1, useGrouping: false });
   const decimal = (n) => numberFormat.format(n);
-  const tempText = (n) => `${decimal(n)} °C`;
+  const tempText = (n) => Number.isFinite(n) ? `${decimal(n)} °C` : noData;
   const reportDate = (time) => reportFormat.format(time).replace(/\s*г\.$/u, "");
-  const latest = readings[readings.length - 1];
 
   function setText(key, value) {
     id(key).textContent = value;
   }
 
+  function renderTemperature(key, value) {
+    const element = id(key);
+    const missing = !Number.isFinite(value);
+    element.textContent = missing ? noData : decimal(value);
+    element.parentElement.querySelector(".unit").hidden = missing;
+    element.parentElement.classList.toggle("no-reading", missing);
+  }
+
   function renderMetrics() {
-    const change = latest.temperature - readings[readings.length - 3].temperature;
-    const voltages = readings.map((r) => r.voltage);
-    setText("water-value", decimal(latest.temperature));
-    setText("battery-value", decimal(latest.voltage));
-    setText("last-time", hourFormat.format(latest.time));
-    setText("report-date", reportDate(latest.time));
+    id("demo-label").hidden = stationData.mode !== "demo";
+    renderTemperature("water-value", latest?.temperature);
+    renderTemperature("air-value", latest?.airTemperature);
+    setText("pressure-value", Number.isFinite(latest?.pressure) ? `${pressureFormat.format(latest.pressure)} гПа` : noData);
+    if (!latest) return;
+    const timeLabel = `${reportDate(latest.time)}, ${hourFormat.format(latest.time)} МСК`;
+    setText("last-time", timeLabel);
     id("last-time").dateTime = new Date(latest.time).toISOString();
-    id("report-date").dateTime = new Date(latest.time).toISOString().slice(0, 10);
-    setText("water-change", `${change < 0 ? "−" : "+"}${tempText(Math.abs(change))}`);
-    setText("battery-range", `${decimal(Math.min(...voltages))}–${decimal(Math.max(...voltages))} В`);
+    const previous = byTime.get(latest.time - hourMs);
+    if (Number.isFinite(latest.temperature) && Number.isFinite(previous?.temperature)) {
+      const delta = Math.round((latest.temperature - previous.temperature) * 10) / 10;
+      const sign = delta < 0 ? "−" : delta > 0 ? "+" : "";
+      const note = id("hourly-change");
+      note.hidden = false;
+      note.classList.toggle("rising", delta > 0);
+      note.classList.toggle("steady", delta === 0);
+      setText("water-change", `${sign}${tempText(Math.abs(delta))}`);
+    }
     drawSparkline();
+  }
+
+  // Split on an explicit missing value or a skipped scheduled measurement.
+  function measurementRuns(samples, sensor) {
+    const runs = [];
+    let run = null;
+    for (const sample of samples) {
+      if (!Number.isFinite(sample[sensor])) {
+        run = null;
+        continue;
+      }
+      if (!run || sample.time - run.at(-1).time > stationData.intervalMs * 1.5) {
+        run = [];
+        runs.push(run);
+      }
+      run.push(sample);
+    }
+    return runs;
+  }
+
+  function projectRuns(runs, sensor, x, y) {
+    return runs.map((run) => run.map((sample) => ({ x: x(sample.time), y: y(sample[sensor]) })));
   }
 
   // Bounded tangents keep the curve within the two adjacent measured values.
@@ -64,83 +94,119 @@
     return path;
   }
 
+  function curveMarkup(runs, bottom, fillId, color, thickness) {
+    return runs.map((run) => {
+      const first = run[0], end = run.at(-1);
+      if (run.length === 1) return `<circle class="single-sample" cx="${first.x}" cy="${first.y}" r="${thickness}" fill="${color}"/>`;
+      const path = linePath(run);
+      return `<path d="${path} L${end.x},${bottom} L${first.x},${bottom} Z" fill="url(#${fillId})"/>
+        <path class="series-line" d="${path}" fill="none" stroke="${color}" stroke-width="${thickness}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }).join("");
+  }
+
   function drawSparkline() {
-    const samples = readings.slice(-17);
-    const values = samples.map((s) => s.temperature);
+    if (!Number.isFinite(latest.temperature)) return;
+    const start = latest.time - 8 * hourMs;
+    const runs = measurementRuns(readings.filter((r) => r.time >= start), "temperature");
+    const values = runs.flat().map((r) => r.temperature);
     const min = Math.min(...values), span = Math.max(...values) - min || 1;
-    const points = values.map((value, i) => ({ x: 2 + i * 113 / (values.length - 1), y: 37 - (value - min) * 29 / span }));
-    const path = linePath(points);
-    const end = points[points.length - 1];
+    const projected = projectRuns(runs, "temperature",
+      (time) => 2 + (time - start) * 113 / (8 * hourMs),
+      (value) => 37 - (value - min) * 29 / span);
+    const end = projected.at(-1).at(-1);
     id("sparkline").innerHTML = `
-      <defs><linearGradient id="spark-fill" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#5abcb1" stop-opacity=".2"/><stop offset="1" stop-color="#5abcb1" stop-opacity=".015"/></linearGradient></defs>
-      <path d="${path} L115,45 L2,45 Z" fill="url(#spark-fill)"/>
-      <path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <defs><linearGradient id="spark-fill" x2="0" y2="1"><stop stop-color="#5abcb1" stop-opacity=".2"/><stop offset="1" stop-color="#5abcb1" stop-opacity=".015"/></linearGradient></defs>
+      ${curveMarkup(projected, 45, "spark-fill", "#42aaa6", 2)}
       <circle cx="${end.x}" cy="${end.y}" r="2.6" fill="#309e99"/>`;
   }
 
   const stage = id("chart-stage");
   const chart = id("chart");
   const tooltip = id("tooltip");
+  const sensorNames = { temperature: "воды", airTemperature: "воздуха" };
+  const sensorButtons = Array.from(document.querySelectorAll("[data-sensor]"));
   const periodButtons = Array.from(document.querySelectorAll("[data-hours]"));
-  let visibleReadings = readings;
-  let points = [];
+  let sensor = "temperature";
+  let hours = 24;
+  let startTime, axisLeft, axisRight;
+  let visibleRuns = [], visibleReadings = [], points = [];
   let selection = null;
 
-  function setPeriod(hours) {
-    visibleReadings = readings.filter((r) => r.time >= latest.time - hours * 3600000);
+  function periodLabel(start, end) {
+    const firstDay = dayFormat.format(start), lastDay = dayFormat.format(end);
+    const firstHour = hourFormat.format(start), lastHour = hourFormat.format(end);
+    return firstDay === lastDay
+      ? `${lastDay} · ${firstHour}–${lastHour} МСК`
+      : `${firstDay}, ${firstHour} — ${lastDay}, ${lastHour} МСК`;
+  }
+
+  function setChart(nextSensor, nextHours) {
+    sensor = nextSensor;
+    hours = nextHours;
+    startTime = latest ? latest.time - hours * hourMs : null;
+    visibleRuns = measurementRuns(readings.filter((r) => r.time >= startTime), sensor);
+    visibleReadings = visibleRuns.flat();
+    points = [];
     selection = null;
-    periodButtons.forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.hours) === hours)));
-    setText("chart-title", hours === 24 ? "Температура за сутки" : `Температура за ${hours} часов`);
-    const first = visibleReadings[0].time;
-    let dateLabel = reportDate(first);
-    if (dayFormat.format(first) !== dayFormat.format(latest.time)) {
-      dateLabel = reportFormat.formatRange(first, latest.time).replace(/\s*г\.$/u, "");
-    }
-    setText("chart-date", dateLabel);
-    const values = visibleReadings.map((r) => r.temperature);
+    tooltip.hidden = true;
+    sensorButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sensor === sensor)));
+    periodButtons.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.hours) === hours)));
+    setText("chart-title", `Температура ${sensorNames[sensor]} ${hours === 24 ? "за сутки" : `за ${hours} часов`}`);
+    setText("chart-date", latest ? periodLabel(startTime, latest.time) : "");
+    const values = visibleReadings.map((r) => r[sensor]);
     setText("chart-min", tempText(Math.min(...values)));
     setText("chart-max", tempText(Math.max(...values)));
-    setText("chart-mean", tempText(values.reduce((sum, value) => sum + value, 0) / values.length));
-    stage.setAttribute("aria-valuemax", String(visibleReadings.length));
+    setText("chart-mean", tempText(values.reduce((sum, v) => sum + v, 0) / values.length));
+    stage.hidden = values.length === 0;
+    id("chart-empty").hidden = values.length > 0;
+    if (stage.hidden) {
+      chart.replaceChildren();
+      return;
+    }
+    stage.setAttribute("aria-label", `Замер температуры ${sensorNames[sensor]}`);
+    stage.setAttribute("aria-valuemax", String(values.length));
     drawChart();
   }
 
   function drawChart() {
     const width = stage.clientWidth, height = stage.clientHeight;
-    if (!width || !height) return;
-    const values = visibleReadings.map((r) => r.temperature);
+    if (!width || !height || !visibleReadings.length) return;
+    const values = visibleReadings.map((r) => r[sensor]);
     const min = Math.min(...values), max = Math.max(...values);
-    const step = max - min < 2 ? .5 : 1;
-    const floor = Math.floor(min / step) * step;
-    const ceiling = Math.max(floor + step, Math.ceil(max / step) * step);
+    const scale = Math.max(.5, (max - min) / 5);
+    const power = 10 ** Math.floor(Math.log10(scale));
+    const step = [1, 2, 5, 10].find((n) => n * power >= scale) * power;
+    const floor = Math.floor(min / step) * step - (min === max ? step : 0);
+    const ceiling = Math.ceil(max / step) * step + (min === max ? step : 0);
     const top = 11, bottom = height - 27;
-    const left = step < 1 ? 39 : 28, right = width - 24;
+    axisLeft = step < 1 || floor < 0 ? 41 : 28;
+    axisRight = width - 24;
+    const x = (time) => axisLeft + (time - startTime) * (axisRight - axisLeft) / (hours * hourMs);
     const y = (value) => bottom - (value - floor) * (bottom - top) / (ceiling - floor);
-    points = values.map((value, i) => ({ x: left + (right - left) * i / (values.length - 1), y: y(value) }));
+    const runs = projectRuns(visibleRuns, sensor, x, y);
+    points = runs.flat();
     const grid = [];
     for (let value = floor; value <= ceiling; value += step) {
       const position = y(value);
       const label = Number.isInteger(value) ? String(value) : decimal(value);
-      grid.push(`<path d="M${left},${position}H${right}" fill="none" stroke="#dbe4e8" stroke-dasharray="3 4"/>
-        <text x="${left - 8}" y="${position}" text-anchor="end" dy=".33em">${label}</text>`);
+      grid.push(`<path d="M${axisLeft},${position}H${axisRight}" fill="none" stroke="#dbe4e8" stroke-dasharray="3 4"/>
+        <text x="${axisLeft - 8}" y="${position}" text-anchor="end" dy=".33em">${label}</text>`);
     }
     const intervals = width < 510 ? 3 : 6;
     for (let i = 0; i <= intervals; i++) {
-      const index = Math.round(i * (values.length - 1) / intervals);
-      const x = points[index].x;
-      grid.push(`<path d="M${x},${top}V${bottom}" fill="none" stroke="#eaf0f2" stroke-dasharray="2 5"/>
-        <text x="${x}" y="${height - 5}" text-anchor="middle">${hourFormat.format(visibleReadings[index].time)}</text>`);
+      const time = startTime + i * hours * hourMs / intervals;
+      const position = x(time);
+      grid.push(`<path d="M${position},${top}V${bottom}" fill="none" stroke="#eaf0f2" stroke-dasharray="2 5"/>
+        <text x="${position}" y="${height - 5}" text-anchor="middle">${hourFormat.format(time)}</text>`);
     }
-    const path = linePath(points);
-    const end = points[points.length - 1];
+    const end = points.at(-1);
     chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
     chart.innerHTML = `
-      <defs><linearGradient id="water-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <defs><linearGradient id="water-fill" x1="0" x2="0" y1="0" y2="1">
         <stop stop-color="#41b9b1" stop-opacity=".25"/><stop offset="1" stop-color="#60c5c0" stop-opacity=".035"/>
       </linearGradient></defs>
       ${grid.join("")}
-      <path d="${path} L${right},${bottom} L${left},${bottom} Z" fill="url(#water-fill)"/>
-      <path d="${path}" fill="none" stroke="#078f91" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${curveMarkup(runs, bottom, "water-fill", "#078f91", 3)}
       <circle cx="${end.x}" cy="${end.y}" r="6.8" fill="#078f91" opacity=".13"/>
       <circle cx="${end.x}" cy="${end.y}" r="4" fill="#078b8e" stroke="white" stroke-width="1.7"/>
       <g id="chart-cursor" visibility="hidden">
@@ -152,15 +218,16 @@
 
   function showSelection(index) {
     selection = index;
+    if (!points.length) return;
     const active = index ?? visibleReadings.length - 1;
     const sample = visibleReadings[active];
-    const label = `${dayFormat.format(sample.time)} · ${hourFormat.format(sample.time)}`;
+    const label = `${dayFormat.format(sample.time)} · ${hourFormat.format(sample.time)} МСК`;
     stage.setAttribute("aria-valuenow", String(active + 1));
-    stage.setAttribute("aria-valuetext", `${label} МСК, ${tempText(sample.temperature)}`);
+    stage.setAttribute("aria-valuetext", `${label}, ${tempText(sample[sensor])}`);
     const cursor = id("chart-cursor");
-    if (index === null || !cursor) {
+    if (index === null) {
       tooltip.hidden = true;
-      if (cursor) cursor.setAttribute("visibility", "hidden");
+      cursor.setAttribute("visibility", "hidden");
       return;
     }
     const point = points[index];
@@ -168,7 +235,7 @@
     cursor.setAttribute("transform", `translate(${point.x},0)`);
     cursor.querySelectorAll("circle").forEach((circle) => circle.setAttribute("cy", String(point.y)));
     setText("tip-time", label);
-    setText("tip-temp", tempText(sample.temperature));
+    setText("tip-temp", tempText(sample[sensor]));
     tooltip.hidden = false;
     const left = Math.min(stage.clientWidth - tooltip.offsetWidth - 3, Math.max(3, point.x - tooltip.offsetWidth / 2));
     const above = point.y - tooltip.offsetHeight - 12;
@@ -180,9 +247,13 @@
   function selectAtPointer(event) {
     if (!points.length) return;
     const pointerX = event.clientX - stage.getBoundingClientRect().left;
-    const first = points[0].x, last = points[points.length - 1].x;
-    const ratio = Math.max(0, Math.min(1, (pointerX - first) / (last - first)));
-    showSelection(Math.round(ratio * (points.length - 1)));
+    const fraction = Math.max(0, Math.min(1, (pointerX - axisLeft) / (axisRight - axisLeft)));
+    const time = startTime + fraction * hours * hourMs;
+    let nearest = 0;
+    for (let i = 1; i < visibleReadings.length; i++) {
+      if (Math.abs(visibleReadings[i].time - time) < Math.abs(visibleReadings[nearest].time - time)) nearest = i;
+    }
+    showSelection(Math.abs(visibleReadings[nearest].time - time) <= stationData.intervalMs / 2 ? nearest : null);
   }
 
   stage.addEventListener("pointermove", (event) => {
@@ -193,7 +264,9 @@
     if (event.pointerType !== "touch") showSelection(null);
   });
   stage.addEventListener("pointercancel", () => showSelection(null));
-  stage.addEventListener("focus", () => showSelection(selection ?? visibleReadings.length - 1));
+  stage.addEventListener("focus", () => {
+    if (stage.matches(":focus-visible") && points.length) showSelection(selection ?? points.length - 1);
+  });
   stage.addEventListener("blur", () => showSelection(null));
   document.addEventListener("pointerdown", (event) => {
     if (selection !== null && !stage.contains(event.target)) showSelection(null);
@@ -211,31 +284,8 @@
     event.preventDefault();
     showSelection(Math.max(0, Math.min(last, positions[event.key])));
   });
-  periodButtons.forEach((button) => button.addEventListener("click", () => setPeriod(Number(button.dataset.hours))));
-
-  const newestFirst = readings.slice().reverse();
-  const pageSize = 6;
-  let shown = pageSize;
-  function renderJournal() {
-    id("records").innerHTML = newestFirst.slice(0, shown).map((r) => {
-      const date = dayFormat.format(r.time);
-      return `<tr>
-        <td class="date-column">${reportDate(r.time)}</td>
-        <td class="numeric"><time datetime="${new Date(r.time).toISOString()}">${hourFormat.format(r.time)}</time><span class="mobile-date">${date}</span></td>
-        <td class="numeric temp-cell">${tempText(r.temperature)}</td>
-        <td class="numeric">${decimal(r.voltage)} В</td>
-      </tr>`;
-    }).join("");
-    setText("journal-count", `${readings.length} записей`);
-    setText("shown-count", `Показано ${shown} из ${readings.length}`);
-    setText("more-records", shown === readings.length ? "Свернуть" : "Показать ещё");
-  }
-  id("more-records").addEventListener("click", () => {
-    const collapse = shown === readings.length;
-    shown = collapse ? pageSize : Math.min(shown + pageSize, readings.length);
-    renderJournal();
-    if (collapse) id("journal-title").scrollIntoView({ block: "start" });
-  });
+  periodButtons.forEach((button) => button.addEventListener("click", () => setChart(sensor, Number(button.dataset.hours))));
+  sensorButtons.forEach((button) => button.addEventListener("click", () => setChart(button.dataset.sensor, hours)));
 
   function drawCurrents() {
     const canvas = id("currents");
@@ -280,18 +330,18 @@
     const view = about ? "about" : "readings";
     const changed = document.body.dataset.view !== view;
     document.body.dataset.view = view;
-    id("readings").hidden = about;
+    id("pokazaniya").hidden = about;
     id("readings-intro").hidden = about;
     id("about").hidden = !about;
     id("about-intro").hidden = !about;
     id("buoy-caption").hidden = !about;
     id("buoy-image").alt = about ? "Эскиз измерительного буя с оранжевым поплавком и антенной на мачте" : "";
     tabs.forEach((tab) => {
-      const selected = tab.getAttribute("aria-controls") === view;
+      const selected = tab.getAttribute("aria-controls") === (about ? "about" : "pokazaniya");
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     });
-    document.title = `${about ? "О проекте" : "Показания"} · Фарватер`;
+    document.title = `${about ? "О проекте" : "Условия на пляже"} · Фарватер`;
     if (changed && scroll) window.scrollTo(0, 0);
     if (!about) drawChart();
   }
@@ -312,8 +362,7 @@
   });
   window.addEventListener("hashchange", () => syncView(true));
   renderMetrics();
-  renderJournal();
-  setPeriod(24);
+  setChart(sensor, hours);
   syncView();
   new ResizeObserver(drawChart).observe(stage);
   new ResizeObserver(drawCurrents).observe(id("currents"));
