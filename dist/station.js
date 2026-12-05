@@ -15,7 +15,7 @@
   const dayFormat = formatDate({ day: "numeric", month: "long" });
   const reportFormat = formatDate({ day: "numeric", month: "long", year: "numeric" });
   const numberFormat = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const pressureFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1, useGrouping: false });
+  const mmHgPerHpa = 0.75006;
   const decimal = (n) => numberFormat.format(n);
   const tempText = (n) => Number.isFinite(n) ? `${decimal(n)} °C` : noData;
   const reportDate = (time) => reportFormat.format(time).replace(/\s*г\.$/u, "");
@@ -36,23 +36,29 @@
     id("demo-label").hidden = stationData.mode !== "demo";
     renderTemperature("water-value", latest?.temperature);
     renderTemperature("air-value", latest?.airTemperature);
-    setText("pressure-value", Number.isFinite(latest?.pressure) ? pressureFormat.format(latest.pressure) : noData);
+    setText("pressure-value", Number.isFinite(latest?.pressure) ? decimal(latest.pressure * mmHgPerHpa) : noData);
     id("pressure-value").nextElementSibling.hidden = !Number.isFinite(latest?.pressure);
     id("pressure-value").parentElement.classList.toggle("no-reading", !Number.isFinite(latest?.pressure));
+    const previous = latest && byTime.get(latest.time - hourMs);
+    renderHourlyChange(id("hourly-change"), latest?.temperature, previous?.temperature);
+    renderHourlyChange(id("air-hourly-change"), latest?.airTemperature, previous?.airTemperature);
     if (!latest) return;
     const timeLabel = `${reportDate(latest.time)}, ${hourFormat.format(latest.time)} МСК`;
     setText("last-time", timeLabel);
     id("last-time").dateTime = new Date(latest.time).toISOString();
-    const previous = byTime.get(latest.time - hourMs);
-    if (Number.isFinite(latest.temperature) && Number.isFinite(previous?.temperature)) {
-      const delta = Math.round((latest.temperature - previous.temperature) * 10) / 10;
-      const sign = delta < 0 ? "−" : delta > 0 ? "+" : "";
-      const note = id("hourly-change");
-      note.hidden = false;
-      note.classList.toggle("rising", delta > 0);
-      note.classList.toggle("steady", delta === 0);
-      setText("water-change", `${sign}${tempText(Math.abs(delta))}`);
-    }
+  }
+
+  function renderHourlyChange(note, current, previous) {
+    const hasPair = Number.isFinite(current) && Number.isFinite(previous);
+    const value = note.querySelector(".change-value");
+    value.hidden = !hasPair;
+    note.lastElementChild.textContent = hasPair ? "за час" : "Нет данных за час";
+    if (!hasPair) return;
+    const delta = Math.round((current - previous) * 10) / 10;
+    note.classList.toggle("rising", delta > 0);
+    value.querySelector("use").setAttribute("href", delta === 0 ? "#i-flat" : "#i-down");
+    const sign = delta < 0 ? "−" : delta > 0 ? "+" : "";
+    value.lastElementChild.textContent = sign + tempText(Math.abs(delta));
   }
 
   // Split on an explicit missing value or a skipped scheduled measurement.
@@ -117,6 +123,18 @@
   let visibleRuns = [], visibleReadings = [], points = [];
   let selection = null;
 
+  const groups = document.querySelectorAll(".chart-controls .periods");
+  function alignIndicators() {
+    for (const group of groups) {
+      const button = group.querySelector('[aria-pressed="true"]');
+      if (!button.offsetWidth) continue;
+      group.style.setProperty("--indicator-x", button.offsetLeft + "px");
+      group.style.setProperty("--indicator-width", button.offsetWidth + "px");
+    }
+  }
+  const controlSizes = new ResizeObserver(alignIndicators);
+  for (const button of [...sensorButtons, ...periodButtons]) controlSizes.observe(button);
+
   function periodLabel(start, end) {
     const firstDay = dayFormat.format(start), lastDay = dayFormat.format(end);
     const firstHour = hourFormat.format(start), lastHour = hourFormat.format(end);
@@ -141,6 +159,7 @@
     tooltip.hidden = true;
     sensorButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sensor === sensor)));
     periodButtons.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.hours) === hours)));
+    alignIndicators();
     setText("chart-title", `Температура ${sensorNames[sensor]} ${hours === 24 ? "за сутки" : `за ${hours} часов`}`);
     setText("chart-date", latest ? periodLabel(startTime, latest.time) : "");
     const values = visibleReadings.map((r) => r[sensor]);
