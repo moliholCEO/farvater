@@ -13,6 +13,8 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .topbar { block-size: 4.25rem; }
 .topbar-inner,.brand,.tabs,.tab,.action,.eyebrow,.metric-heading,.reading-date,.section-title,.change,.change-value,.step-top { display: flex; align-items: center; }
 .topbar-inner {
+  --notch-background: #000;
+  --notch-shoulder: .9375rem;
   position: fixed;
   inset: 0 0 auto;
   z-index: 15;
@@ -22,9 +24,26 @@ button { color: inherit; font: inherit; cursor: pointer; }
   gap: .375rem;
   margin-inline: auto;
   padding: .25rem .625rem;
-  border-radius: .5rem .5rem 1rem 1rem;
-  background: #101c2a;
-  color: #f2f7fc;
+  border-radius: 0 0 1.125rem 1.125rem;
+  background: var(--notch-background);
+  color: #f7f7f7;
+}
+/* The outside quarter-circles join the panel to the top edge of the viewport. */
+.topbar-inner::before,.topbar-inner::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  width: var(--notch-shoulder);
+  height: var(--notch-shoulder);
+  pointer-events: none;
+}
+.topbar-inner::before {
+  right: 100%;
+  background: radial-gradient(circle at left bottom, transparent calc(var(--notch-shoulder) - .5px), var(--notch-background) var(--notch-shoulder));
+}
+.topbar-inner::after {
+  left: 100%;
+  background: radial-gradient(circle at right bottom, transparent calc(var(--notch-shoulder) - .5px), var(--notch-background) var(--notch-shoulder));
 }
 .brand { min-height: 44px; font-size: 1.0625rem; font-weight: 650; letter-spacing: -.035em; }
 .tabs { gap: .125rem; }
@@ -33,16 +52,16 @@ button { color: inherit; font: inherit; cursor: pointer; }
   min-height: 44px;
   padding-inline: clamp(.5rem, 2.5vw, .875rem);
   border-radius: .625rem;
-  color: #c1ccda;
+  color: #b5b5b5;
   text-align: center;
   font-weight: 500;
 }
-.tab[aria-selected="true"] { background: #223b52; color: #eff8ff; }
+.tab[aria-selected="true"] { background: #242424; color: #fff; }
 @media (hover: hover) {
-  .tab:hover { background: #2b465e; color: #fff; }
-  .brand:hover { color: #c8e5ff; }
+  .tab:hover { background: #303030; color: #fff; }
+  .brand:hover { color: #fff; }
 }
-.topbar :focus-visible { outline-color: #9bd3ff; outline-offset: -2px; }
+.topbar :focus-visible { outline-color: #d4d4d4; outline-offset: -2px; }
 :is(#main, #pokazaniya, #history, #admin-notice) { scroll-margin-block-start: 4.25rem; }
 .periods button:hover { background: var(--accent); color: var(--foreground); }
 button:active,.action:active,.about-action:active { transform: scale(.97); }
@@ -146,7 +165,7 @@ footer span:first-child { font-weight: 600; }
 }
 @media (max-width: 40rem) {
   .wrap { width: calc(100% - 1.5rem); }
-  .topbar-inner { width: min(21.875rem, calc(100% - 1.25rem)); min-height: 3.125rem; padding-block: .1875rem; }
+  .topbar-inner { --notch-shoulder: .625rem; width: min(21.875rem, calc(100% - 1.25rem)); min-height: 3.125rem; padding-block: .1875rem; }
   .banner-inner { grid-template-columns: 1fr; padding-block: 1rem; gap: .875rem; }
   .banner-copy { padding: .25rem 0; }
   .banner-copy p { margin-top: .5rem; }
