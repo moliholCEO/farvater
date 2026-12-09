@@ -10,27 +10,21 @@ button { color: inherit; font: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .wrap { width: min(72rem, calc(100% - 2.5rem)); margin-inline: auto; }
 .icon { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-.topbar { position: sticky; inset-block-start: 0; z-index: 15; padding-block-start: .375rem; margin-block-end: .625rem; pointer-events: none; }
+.topbar { block-size: 4.25rem; }
 .topbar-inner,.brand,.tabs,.tab,.action,.eyebrow,.metric-heading,.reading-date,.section-title,.change,.change-value,.step-top { display: flex; align-items: center; }
 .topbar-inner {
-  width: min(36rem, calc(100% - 1.5rem));
-  min-height: 3.25rem;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 15;
+  width: min(36rem, calc(100% - 1.25rem));
+  min-height: 3.3125rem;
   justify-content: space-between;
   gap: .375rem;
   margin-inline: auto;
-  padding: .1875rem .375rem .1875rem .875rem;
-  border: 1px solid rgb(139 177 214 / 32%);
-  border-radius: .875rem;
+  padding: .25rem .625rem;
+  border-radius: .5rem .5rem 1rem 1rem;
   background: #101c2a;
   color: #f2f7fc;
-  pointer-events: auto;
-}
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .topbar-inner {
-    background: rgb(16 28 42 / 88%);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-  }
 }
 .brand { min-height: 44px; font-size: 1.0625rem; font-weight: 650; letter-spacing: -.035em; }
 .tabs { gap: .125rem; }
@@ -42,7 +36,6 @@ button { color: inherit; font: inherit; cursor: pointer; }
   color: #c1ccda;
   text-align: center;
   font-weight: 500;
-  transition: background-color var(--motion), color var(--motion);
 }
 .tab[aria-selected="true"] { background: #223b52; color: #eff8ff; }
 @media (hover: hover) {
@@ -153,6 +146,7 @@ footer span:first-child { font-weight: 600; }
 }
 @media (max-width: 40rem) {
   .wrap { width: calc(100% - 1.5rem); }
+  .topbar-inner { width: min(21.875rem, calc(100% - 1.25rem)); min-height: 3.125rem; padding-block: .1875rem; }
   .banner-inner { grid-template-columns: 1fr; padding-block: 1rem; gap: .875rem; }
   .banner-copy { padding: .25rem 0; }
   .banner-copy p { margin-top: .5rem; }
@@ -166,9 +160,6 @@ footer span:first-child { font-weight: 600; }
   .chart-head,.chart-body { padding-inline: .75rem; }
   .chart-summary { padding-inline: .75rem; justify-content: space-between; gap: .25rem; }
   .chart-summary strong { display: block; }
-}
-@media (max-width: 24rem) {
-  .topbar-inner { padding-inline-start: .625rem; }
 }
 @media (pointer: coarse) {
   .tab,.brand,.action,.about-action,.periods button { min-height: 44px; min-width: 44px; }
