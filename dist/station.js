@@ -48,6 +48,32 @@
     id("last-time").dateTime = new Date(latest.time).toISOString();
   }
 
+  function setupExtraReadings() {
+    const units = { currentSpeed: "м/с", ph: "", tds: "мг/л", humidity: "%" };
+    const formatter = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 6 });
+    const toggle = id("extra-readings-toggle");
+    const panel = id("extra-readings-panel");
+    for (const output of panel.querySelectorAll("[data-reading]")) {
+      const key = output.dataset.reading;
+      const sample = readings.findLast((reading) => Number.isFinite(reading[key]));
+      output.toggleAttribute("data-missing", !sample);
+      if (!sample) continue;
+      const unit = key === "turbidity"
+        ? sample.turbidityUnit || stationData.units?.turbidity
+        : units[key];
+      output.textContent = unit
+        ? `${formatter.format(sample[key])} ${unit}`
+        : formatter.format(sample[key]);
+    }
+
+    toggle.addEventListener("click", () => {
+      const expanded = toggle.getAttribute("aria-expanded") === "false";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.firstElementChild.textContent = expanded ? "Свернуть" : "Все показания";
+      panel.inert = !expanded;
+    });
+  }
+
   function renderHourlyChange(note, current, previous) {
     const hasPair = Number.isFinite(current) && Number.isFinite(previous);
     const value = note.querySelector(".change-value");
@@ -416,6 +442,7 @@
   window.addEventListener("hashchange", () => syncView(true));
   if (latest) setText("period-guide", periodLabel(latest.time - 24 * hourMs, latest.time));
   renderMetrics();
+  setupExtraReadings();
   setChart(sensor, hours);
   syncView();
   new ResizeObserver(drawChart).observe(stage);

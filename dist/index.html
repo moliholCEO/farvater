@@ -26,6 +26,10 @@
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.3 4.5v15h17.5M6.5 14l4.4-4.8 3.2 2.8 5.4-6"/></symbol>
     <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0ZM12 14l4-5"/></symbol>
     <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 9q2.5 3 5 0t5 0t5 0t5 0M2 15q2.5 3 5 0t5 0t5 0t5 0"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-turbidity" viewBox="0 0 24 24"><path d="M3 7h18M3 12h7m4 0h7M3 17h3m4 0h4m4 0h3"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3M8 15h8"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3C10 6 6 10 6 14a6 6 0 1 0 12 0c0-4-4-8-6-11Z"/></symbol>
   </svg>
   <a class="skip-link" href="#main">К содержанию</a>
   <div class="topbar">
@@ -88,6 +92,46 @@
           <h3 class="metric-heading"><span class="icon-tile time-tile"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></span>Атмосферное давление</h3>
           <div class="metric-value"><span id="pressure-value">Нет данных</span><span class="unit" hidden>мм рт. ст.</span></div>
         </article>
+      </div>
+      <div class="extra-readings">
+        <button class="extra-readings-toggle" id="extra-readings-toggle" type="button" aria-expanded="false" aria-controls="extra-readings-panel">
+          <span>Все показания</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div class="extra-readings-panel" id="extra-readings-panel" inert>
+          <div class="extra-readings-groups">
+            <section class="extra-readings-group" aria-labelledby="extra-water-title">
+              <h3 id="extra-water-title">Вода</h3>
+              <div class="extra-metrics extra-metrics-water">
+              <article class="card extra-metric">
+                <h4><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Скорость течения</h4>
+                <p data-reading="currentSpeed">Нет данных</p>
+              </article>
+              <article class="card extra-metric">
+                <h4><svg class="icon" aria-hidden="true"><use href="#i-turbidity"/></svg>Мутность воды</h4>
+                <p data-reading="turbidity">Нет данных</p>
+              </article>
+              <article class="card extra-metric">
+                <h4><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg>pH воды</h4>
+                <p data-reading="ph">Нет данных</p>
+              </article>
+              <article class="card extra-metric">
+                <h4><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>TDS</h4>
+                <p data-reading="tds">Нет данных</p>
+              </article>
+              </div>
+            </section>
+            <section class="extra-readings-group" aria-labelledby="extra-air-title">
+              <h3 id="extra-air-title">Воздух</h3>
+              <div class="extra-metrics">
+              <article class="card extra-metric">
+                <h4><svg class="icon" aria-hidden="true"><use href="#i-drop"/></svg>Относительная влажность</h4>
+                <p data-reading="humidity">Нет данных</p>
+              </article>
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
       <aside class="card admin-notice" id="admin-notice" aria-labelledby="notice-heading" hidden>
         <svg class="icon notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5l11-5v16L9 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm5 0v6m-4 0 1.5 6h3L8 15"/></svg>

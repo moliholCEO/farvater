@@ -111,6 +111,58 @@ h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -.0
 .pressure-card .metric-value { flex-wrap: wrap; }
 .change.rising .icon { transform: scaleY(-1); }
 .chart-card { margin-top: 1rem; overflow: hidden; }
+.extra-readings { margin-block-start: .75rem; }
+.extra-readings-toggle {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 9.5rem;
+  min-block-size: 44px;
+  padding: .375rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--control);
+  background: var(--card);
+  font-weight: 500;
+}
+.extra-readings-toggle:hover,.extra-readings-toggle[aria-expanded="true"] { background: var(--accent); }
+.extra-readings-toggle:active { transform: none; }
+.extra-readings-toggle .icon { color: var(--caption); transition: transform var(--motion); }
+.extra-readings-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.extra-readings-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 250ms cubic-bezier(.32,.72,0,1), visibility 250ms;
+}
+.extra-readings-toggle[aria-expanded="true"] + .extra-readings-panel { grid-template-rows: 1fr; visibility: visible; }
+.extra-readings-groups {
+  display: grid;
+  grid-template-columns: minmax(0,2fr) minmax(0,1fr);
+  gap: .75rem;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.extra-readings-group { min-inline-size: 0; padding-block-start: .875rem; }
+.extra-readings-group h3 { margin-block-end: .5rem; font-size: .875rem; font-weight: 600; }
+.extra-metrics { display: grid; gap: .5rem; }
+.extra-metrics-water { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.extra-metric { display: grid; gap: .375rem; padding: .625rem .75rem; }
+.extra-metric h4 {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  margin: 0;
+  color: var(--caption);
+  font-size: .875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.extra-metric p { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.extra-metric p[data-missing] { color: var(--caption); font-size: .875rem; font-weight: 400; }
+@media (max-width: 40rem) {
+  .extra-readings-groups { grid-template-columns: minmax(0,1fr); gap: 0; }
+}
 .admin-notice { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .25rem .75rem; position: relative; overflow: hidden; margin-top: 1rem; padding: .75rem 1rem; }
 .admin-notice::before { content: ""; position: absolute; inset: 0 auto 0 0; width: .125rem; background: var(--warning); }
 .notice-icon { margin-top: .125rem; color: var(--warning-foreground); }
