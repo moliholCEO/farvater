@@ -32,6 +32,29 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .venv\Scripts\python.exe -m flask --app backend.main create-admin
 ```
 
+## Развёртывание на Vercel Services
+
+В корне репозитория выберите пресет **Services** в настройках проекта Vercel. Корневой `vercel.json` публикует Vite на `/` и Flask на `/api` и `/api/...` под одним доменом. Vercel сохраняет префикс `/api`, который уже ожидают Flask и браузер. Для прямого открытия страниц React Router статические файлы имеют приоритет перед возвратом `index.html`. Связи `bindings` не нужны, поскольку запросы к Flask выполняет браузер через публичный маршрут. [Vercel Services](https://vercel.com/docs/services)
+
+В настройках Environment Variables для Preview и Production задайте следующие имена.
+
+| Переменная | Назначение |
+| --- | --- |
+| `DATABASE_URL` | Обязательная строка подключения к внешнему PostgreSQL. Поддерживаются схемы `postgres://`, `postgresql://` и `postgresql+psycopg://`. Используйте параметры TLS провайдера и отдельную базу для Preview. |
+| `SECRET_KEY` | Обязательный постоянный случайный секрет для сессий, не короче 32 символов. |
+| `PUBLIC_HOSTS` | Список дополнительных публичных доменов через запятую, без протокола и пути. Включите используемые домены, если они не представлены системными переменными Vercel. |
+
+Включите **Automatically expose System Environment Variables**. Vercel задаёт `VERCEL`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL` и `VERCEL_PROJECT_PRODUCTION_URL`. Для облачного запуска HTTPS-режим включается автоматически. `PUBLIC_HTTPS`, `DATABASE_PATH`, `BACKEND_PORT` и `FRONTEND_PORT` относятся к локальному запуску и туннелю. База SQLite с домашнего компьютера в облако не переносится. Vercel требует внешний PostgreSQL для постоянных данных. [Переменные Vercel](https://vercel.com/docs/environment-variables/system-environment-variables) · [Файловая система Vercel Functions](https://vercel.com/docs/functions/runtimes#file-system-support)
+
+Перед первым запуском API укажите `DATABASE_URL` нужного окружения в локальной сессии и выполните миграции. Команды `create-admin` и `seed-demo` по-прежнему запускаются локально. Для миграций используйте прямое подключение, если провайдер предлагает отдельный URL без пулера. Миграции и заполнение данными не запускаются автоматически при обработке HTTP-запросов.
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m flask --app backend.main db-upgrade
+```
+
+Запустите `vercel dev --local` из корня для локальной проверки обоих сервисов. Используйте локальную SQLite либо отдельную тестовую базу. Откройте `/`, `/history` и `/api/auth/me` по одному адресу, который напечатает CLI. У облачного Flask ограничитель попыток входа действует в пределах экземпляра функции.
+
 В браузере войдите с этой почтой. Ссылка «Управление» откроет сводку и разделы объявлений, устройств, датчиков, тестовых измерений и пользователей. Обычная регистрация создаёт роль `user`.
 
 ## Запуск разработки

@@ -1,11 +1,14 @@
 /dist/
 
 # Local experiment environment
-/.env
+.env*
+!.env.example
 /.venv/
 /.local/
 /node_modules/
 /frontend/node_modules/
 /backend/instance/
+/frontend/dist/
+/.vercel/
 __pycache__/
 .pytest_cache/
