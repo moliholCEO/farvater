@@ -32,30 +32,60 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .venv\Scripts\python.exe -m flask --app backend.main create-admin
 ```
 
-## Развёртывание на Vercel Services
+В браузере войдите с этой почтой. Ссылка «Управление» откроет сводку и разделы объявлений, устройств, датчиков, тестовых измерений и пользователей. Обычная регистрация создаёт роль `user`.
 
-В корне репозитория выберите пресет **Services** в настройках проекта Vercel. Корневой `vercel.json` публикует Vite на `/` и Flask на `/api` и `/api/...` под одним доменом. Vercel сохраняет префикс `/api`, который уже ожидают Flask и браузер. Для прямого открытия страниц React Router статические файлы имеют приоритет перед возвратом `index.html`. Связи `bindings` не нужны, поскольку запросы к Flask выполняет браузер через публичный маршрут. [Vercel Services](https://vercel.com/docs/services)
+## Локальный запуск в Docker Compose
 
-В настройках Environment Variables для Preview и Production задайте следующие имена.
-
-| Переменная | Назначение |
-| --- | --- |
-| `DATABASE_URL` | Обязательная строка подключения к внешнему PostgreSQL. Поддерживаются схемы `postgres://`, `postgresql://` и `postgresql+psycopg://`. Используйте параметры TLS провайдера и отдельную базу для Preview. |
-| `SECRET_KEY` | Обязательный постоянный случайный секрет для сессий, не короче 32 символов. |
-| `PUBLIC_HOSTS` | Список дополнительных публичных доменов через запятую, без протокола и пути. Включите используемые домены, если они не представлены системными переменными Vercel. |
-
-Включите **Automatically expose System Environment Variables**. Vercel задаёт `VERCEL`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL` и `VERCEL_PROJECT_PRODUCTION_URL`. Для облачного запуска HTTPS-режим включается автоматически. `PUBLIC_HTTPS`, `DATABASE_PATH`, `BACKEND_PORT` и `FRONTEND_PORT` относятся к локальному запуску и туннелю. База SQLite с домашнего компьютера в облако не переносится. Vercel требует внешний PostgreSQL для постоянных данных. [Переменные Vercel](https://vercel.com/docs/environment-variables/system-environment-variables) · [Файловая система Vercel Functions](https://vercel.com/docs/functions/runtimes#file-system-support)
-
-Перед первым запуском API укажите `DATABASE_URL` нужного окружения в локальной сессии и выполните миграции. Команды `create-admin` и `seed-demo` по-прежнему запускаются локально. Для миграций используйте прямое подключение, если провайдер предлагает отдельный URL без пулера. Миграции и заполнение данными не запускаются автоматически при обработке HTTP-запросов.
+Сохраните в корневом `.env` параметры из `.env.example`, включая случайный пароль PostgreSQL в формате hex и постоянный `SECRET_KEY` длиной от 32 символов. Compose передаёт их при запуске. Приложение обращается к `postgres:5432` по внутренней сети Compose. Из браузера сайт доступен на [127.0.0.1:5517](http://127.0.0.1:5517), порт меняется через `APP_PORT`. PostgreSQL также доступен с хоста через `127.0.0.1` на `POSTGRES_PORT`.
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m flask --app backend.main db-upgrade
+docker compose up -d --wait postgres
+docker compose build app
+docker compose run --rm --no-deps app python -m flask --app backend.main db-upgrade
+docker compose up -d app
 ```
 
-Запустите `vercel dev --local` из корня для локальной проверки обоих сервисов. Используйте локальную SQLite либо отдельную тестовую базу. Откройте `/`, `/history` и `/api/auth/me` по одному адресу, который напечатает CLI. У облачного Flask ограничитель попыток входа действует в пределах экземпляра функции.
+Для остановки используйте `docker compose stop`. Данные сохраняются в томе `postgres_data`. После инициализации тома смена `POSTGRES_PASSWORD` в `.env` сама по себе не меняет пароль в PostgreSQL. Если Flask запускается на хосте вместе с Vite, используйте в `.env` локальный `DATABASE_URL` с `127.0.0.1` и `POSTGRES_PORT`. Переменная в терминале имеет приоритет.
 
-В браузере войдите с этой почтой. Ссылка «Управление» откроет сводку и разделы объявлений, устройств, датчиков, тестовых измерений и пользователей. Обычная регистрация создаёт роль `user`.
+## Развёртывание одного контейнера на Vercel
+
+Container Runtime доступен на Hobby в бета-версии. `Dockerfile.vercel` собирает Vite и кладёт его файлы в `dist` рядом с Flask. Gunicorn слушает `0.0.0.0:$PORT` от непривилегированного пользователя. Flask обслуживает и React Router, и `/api/…`, поэтому у проекта один контейнер и один домен. Compose используется для локального запуска. [Vercel Container Runtime](https://vercel.com/docs/functions/runtimes/container)
+
+### Настройки импорта
+
+1. Импортируйте GitHub-репозиторий `moliholCEO/farvater` после публикации текущего кода ветки `experiment/backend-demo`.
+2. Выберите **Framework Preset → Container**, **Root Directory → корень репозитория**. Оставьте **Build Command**, **Install Command** и **Output Directory** без переопределений. Образ определяет все этапы сборки.
+3. Укажите `experiment/backend-demo` в **Settings → Environments → Production → Branch Tracking**. Включите **Automatically expose System Environment Variables**.
+4. Задайте переменные для Production. Для Preview используйте отдельную базу и секрет, если собираетесь развёртывать превью. [Окружения Vercel](https://vercel.com/docs/deployments/environments) · [Системные переменные](https://vercel.com/docs/environment-variables/system-environment-variables)
+
+| Переменная | Настройка |
+| --- | --- |
+| `DATABASE_URL` | Строка подключения к PostgreSQL на VPS с проверяемым TLS. Хост и порт должны быть доступны из Vercel. Поддерживаются схемы `postgres://`, `postgresql://` и `postgresql+psycopg://`. |
+| `SECRET_KEY` | Постоянный случайный секрет длиной от 32 символов. |
+| `PORT` | `8080`, совпадает с портом Gunicorn. |
+| `PUBLIC_HTTPS` | `1`, включает защищённые cookies. |
+| `PUBLIC_HOSTS` | Дополнительные домены через запятую, без протокола и пути. Для доменов из системных переменных Vercel поле можно оставить пустым. |
+
+### Миграции на VPS перед первым запуском
+
+После настройки PostgreSQL откройте checkout `experiment/backend-demo` на VPS. В Bash выполните следующий блок с URL именно целевой базы. Ввод скрыт, переменная живёт в подоболочке. Для миграции используйте роль с правами создания таблиц, функций и триггеров.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+(
+  read -rsp 'VPS DATABASE_URL: ' DATABASE_URL
+  printf '\n'
+  case "$DATABASE_URL" in
+    postgres://*|postgresql://*|postgresql+psycopg://*) ;;
+    *) printf 'Expected a PostgreSQL URL.\n' >&2; exit 1 ;;
+  esac
+  export DATABASE_URL
+  PUBLIC_HTTPS=0 .venv/bin/python -m flask --app backend.main db-upgrade
+)
+```
+
+Миграции запускаются отдельной командой. При старте HTTP-контейнера база не меняется. Для проверки выполните `SELECT to_regclass('public.users'), version_num FROM public.alembic_version;`. Ожидается таблица `users` и ревизия `0002`. Ограничитель попыток входа действует в пределах экземпляра контейнера.
 
 ## Запуск разработки
 

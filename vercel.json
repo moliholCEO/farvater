@@ -1,25 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "backend": {
-      "root": ".",
-      "framework": "flask",
-      "entrypoint": "backend.vercel_app:app"
-    },
-    "frontend": {
-      "root": "frontend",
-      "framework": "vite",
-      "buildCommand": "pnpm exec vite build --outDir dist",
-      "outputDirectory": "dist",
-      "routes": [
-        { "handle": "filesystem" },
-        { "src": "/.*", "dest": "/index.html" }
-      ]
-    }
-  },
-  "rewrites": [
-    { "source": "/api", "destination": { "service": "backend" } },
-    { "source": "/api/(.*)", "destination": { "service": "backend" } },
-    { "source": "/(.*)", "destination": { "service": "frontend" } }
-  ]
+  "framework": "container"
 }

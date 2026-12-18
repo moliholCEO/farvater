@@ -1,0 +1,16 @@
+.git
+.openai
+.vercel
+.venv
+.local
+**/.env*
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+dist
+frontend/dist
+backend/instance
+**/*.sqlite*
+**/*.db
+**/*.pem
+**/*.key
