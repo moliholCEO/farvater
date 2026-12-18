@@ -1,0 +1,11 @@
+/dist/
+
+# Local experiment environment
+/.env
+/.venv/
+/.local/
+/node_modules/
+/frontend/node_modules/
+/backend/instance/
+__pycache__/
+.pytest_cache/
